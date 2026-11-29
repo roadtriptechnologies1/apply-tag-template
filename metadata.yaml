@@ -2,9 +2,11 @@ homepage: "https://www.roadtrip.agency"
 documentation: "https://muuh.roadtrip.agency"
 versions:
   # Latest version
+  - sha: 613ad5c4d3a838ca0858183faf561f5658387ae2
+    changeNotes: capture the Reddit Ads click ID (_rdt_cid cookie, rdt_cid URL parameter)
+  # Older versions
   - sha: 4d468430fe969a54520d2139864b724db26c766d
     changeNotes: add Custom event type with event name and value
-  # Older versions
   - sha: b26bae64ef48ea3eec6e70bdbb6ad4de636e31ea
     changeNotes: read Facebook click ID from _fbc cookie instead of _fbp
   - sha: a1b75057253aa489b46c2fb0499126d0b769eda3
