@@ -248,7 +248,7 @@ const isConsentGranted = require('isConsentGranted');
 const copyFromWindow = require('copyFromWindow');
 const callInWindow = require('callInWindow');
 
-const TEMPLATE_VERSION = 29;
+const TEMPLATE_VERSION = 30;
 
 const currentUrl = getUrl();
 var urlParamsStorageDurationDays = data.url_params_storage_duration_days;
@@ -263,7 +263,8 @@ const COOKIE = {
   FACEBOOK: '_fbc',
   GOOGLE_ADS: '_gcl_aw',
   BILLY: '__BillyPix_uid',
-  MICROSOFT_ADS: '_uetmsclkid'
+  MICROSOFT_ADS: '_uetmsclkid',
+  REDDIT_ADS: '_rdt_cid'
 };
 
 const COOKIE_OPTIONS = {
@@ -411,7 +412,8 @@ var cookies = {
   facebook: getCookie(COOKIE.FACEBOOK)[0],
   googleAds: getCookie(COOKIE.GOOGLE_ADS)[0],
   billy: getCookie(COOKIE.BILLY)[0],
-  microsoftAds: getCookie(COOKIE.MICROSOFT_ADS)[0]
+  microsoftAds: getCookie(COOKIE.MICROSOFT_ADS)[0],
+  redditAds: getCookie(COOKIE.REDDIT_ADS)[0]
 };
 
 var sessionId = cookies.session;
@@ -475,8 +477,9 @@ if (referrerParams.gclid) {
 // A new utm_source signals a new campaign touch: clear ALL stored UTM keys
 // first so stale values from a previous touch can't combine with the new
 // source into a pair that never existed on any real link.
-// jm_id (Jobmatix click ID) belongs to the same touch, so it is kept with them.
-var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'jm_id'];
+// jm_id (Jobmatix click ID) and rdt_cid (Reddit Ads click ID) belong to the
+// same touch, so they are kept with them.
+var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'jm_id', 'rdt_cid'];
 
 if (urlParams.utm_source || referrerParams.utm_source) {
   for (var c = 0; c < UTM_KEYS.length; c++) {
@@ -512,6 +515,9 @@ var postData = {
   googleAdsGclid: cookies.googleAds,
   billyPixUid: cookies.billy,
   microsoftAdsMsclkid: cookies.microsoftAds,
+  // The Reddit pixel keeps rdt_cid in _rdt_cid for 90 days; without the pixel,
+  // fall back to the rdt_cid stored with the UTMs.
+  redditAdsRdtCid: cookies.redditAds || utm.rdt_cid,
   utmSource: utm.utm_source,
   utmMedium: utm.utm_medium,
   utmCampaign: utm.utm_campaign,
@@ -688,6 +694,10 @@ ___WEB_PERMISSIONS___
               {
                 "type": 1,
                 "string": "_uetmsclkid"
+              },
+              {
+                "type": 1,
+                "string": "_rdt_cid"
               },
               {
                 "type": 1,
@@ -2458,6 +2468,7 @@ scenarios:
       if (name === '_gcl_aw') { return ['GCL111']; }
       if (name === '__BillyPix_uid') { return ['billy111']; }
       if (name === '_uetmsclkid') { return ['_uetMS111']; }
+      if (name === '_rdt_cid') { return ['rdt111']; }
       return [];
     });
     mock('getUrl', function(part) {
@@ -2480,6 +2491,7 @@ scenarios:
     assertThat(pixelUrl).contains('googleAdsGclid=GCL111');
     assertThat(pixelUrl).contains('billyPixUid=billy111');
     assertThat(pixelUrl).contains('microsoftAdsMsclkid=_uetMS111');
+    assertThat(pixelUrl).contains('redditAdsRdtCid=rdt111');
 
 - name: 'Jobmatix - jm_id from the URL is stored and sent as jobmatixId'
   code: |
@@ -2563,6 +2575,89 @@ scenarios:
     mock('setInWindow', function() {});
     runCode(mockData);
     assertThat(pixelUrl.indexOf('jobmatixId=')).isEqualTo(-1);
+
+- name: 'Reddit Ads - rdt_cid from the URL is stored and sent as redditAdsRdtCid'
+  code: |
+    var mockData = {
+      type: 'job_detail_view',
+      roadtrip_client_uuid: 'test-uuid',
+      linked_domains: 'auto'
+    };
+    mock('getCookieValues', function(name) { return []; });
+    mock('getUrl', function(part) {
+      if (part === 'query') { return 'utm_source=reddit&utm_medium=paid&rdt_cid=5089474423637781462'; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/jobs';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    var paramsCookie = '';
+    mock('setCookie', function(name, value, opts) { if (name === 'rx_params') { paramsCookie = value; } });
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Jobs'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    runCode(mockData);
+    assertThat(pixelUrl).contains('redditAdsRdtCid=5089474423637781462');
+    assertThat(paramsCookie).contains('rdt_cid=5089474423637781462');
+
+- name: 'Reddit Ads - stored rdt_cid is sent on a later page without it'
+  code: |
+    var mockData = {
+      type: 'apply_complete',
+      roadtrip_client_uuid: 'test-uuid',
+      linked_domains: 'auto'
+    };
+    mock('getCookieValues', function(name) {
+      if (name === 'rx_params') { return ['utm_source=reddit&utm_medium=paid&rdt_cid=RDT123']; }
+      return [];
+    });
+    mock('getUrl', function(part) {
+      if (part === 'query') { return ''; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/apply/done';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    mock('setCookie', function(name, value, opts) {});
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Done'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    runCode(mockData);
+    assertThat(pixelUrl).contains('redditAdsRdtCid=RDT123');
+
+- name: 'Reddit Ads - a new utm_source without rdt_cid clears the stored rdt_cid'
+  code: |
+    var mockData = {
+      type: 'job_detail_view',
+      roadtrip_client_uuid: 'test-uuid',
+      linked_domains: 'auto'
+    };
+    mock('getCookieValues', function(name) {
+      if (name === 'rx_params') { return ['utm_source=reddit&utm_medium=paid&rdt_cid=RDT123']; }
+      return [];
+    });
+    mock('getUrl', function(part) {
+      if (part === 'query') { return 'utm_source=linkedin&utm_medium=social'; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/jobs';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    mock('setCookie', function(name, value, opts) {});
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Jobs'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    runCode(mockData);
+    assertThat(pixelUrl.indexOf('redditAdsRdtCid=')).isEqualTo(-1);
 
 - name: 'Pixel Construction - Fires to correct endpoint'
   code: |
@@ -3459,7 +3554,7 @@ scenarios:
     mock('injectScript', function(url, onSuccess, onFailure, key) {});
     mock('setInWindow', function() {});
     runCode(mockData);
-    assertThat(pixelUrl).contains('templateVersion=29');
+    assertThat(pixelUrl).contains('templateVersion=30');
 
 - name: 'Transport - Uses the keepalive sender when the linker script provides it'
   code: |
