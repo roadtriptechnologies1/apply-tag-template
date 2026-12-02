@@ -2,9 +2,11 @@ homepage: "https://www.roadtrip.agency"
 documentation: "https://muuh.roadtrip.agency"
 versions:
   # Latest version
+  - sha: a51e81543f90c1533cf19ea9a023139b3868802d
+    changeNotes: add optional rxMatch field
+  # Older versions
   - sha: 613ad5c4d3a838ca0858183faf561f5658387ae2
     changeNotes: capture the Reddit Ads click ID (_rdt_cid cookie, rdt_cid URL parameter)
-  # Older versions
   - sha: 4d468430fe969a54520d2139864b724db26c766d
     changeNotes: add Custom event type with event name and value
   - sha: b26bae64ef48ea3eec6e70bdbb6ad4de636e31ea
