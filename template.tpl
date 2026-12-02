@@ -107,6 +107,13 @@ ___TEMPLATE_PARAMETERS___
   },
   {
     "type": "TEXT",
+    "name": "rx_match",
+    "displayName": "RX Match",
+    "help": "Optional. Sent as rxMatch when filled in, left out when empty.",
+    "simpleValueType": true
+  },
+  {
+    "type": "TEXT",
     "name": "jobmatix_id",
     "displayName": "Jobmatix ID",
     "help": "Leave empty to use the jm_id URL parameter, which is stored with the UTMs.",
@@ -248,7 +255,7 @@ const isConsentGranted = require('isConsentGranted');
 const copyFromWindow = require('copyFromWindow');
 const callInWindow = require('callInWindow');
 
-const TEMPLATE_VERSION = 30;
+const TEMPLATE_VERSION = 31;
 
 const currentUrl = getUrl();
 var urlParamsStorageDurationDays = data.url_params_storage_duration_days;
@@ -543,6 +550,11 @@ for (var cKey in consentState) {
 // Search term is only meaningful on search events
 if (data.type === 'search' && data.search_term) {
   postData.searchTerm = data.search_term;
+}
+
+// RX Match is optional, so it is only sent when filled in
+if (data.rx_match) {
+  postData.rxMatch = data.rx_match;
 }
 
 // Event name and value are only meaningful on custom events
@@ -3445,6 +3457,58 @@ scenarios:
     assertThat(pixelUrl).contains('type=search');
     assertThat(pixelUrl.indexOf('searchTerm=')).isEqualTo(-1);
 
+- name: 'RX Match - filled in value is sent as rxMatch'
+  code: |
+    var mockData = {
+      type: 'apply_complete',
+      roadtrip_client_uuid: 'test-uuid',
+      rx_match: 'match 123',
+      linked_domains: 'auto'
+    };
+    mock('getCookieValues', function(name) { return []; });
+    mock('getUrl', function(part) {
+      if (part === 'query') { return ''; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/apply';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    mock('setCookie', function(name, value, opts) {});
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Apply'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    runCode(mockData);
+    assertThat(pixelUrl).contains('rxMatch=match%20123');
+
+- name: 'RX Match - empty value omits the key entirely'
+  code: |
+    var mockData = {
+      type: 'apply_complete',
+      roadtrip_client_uuid: 'test-uuid',
+      rx_match: '',
+      linked_domains: 'auto'
+    };
+    mock('getCookieValues', function(name) { return []; });
+    mock('getUrl', function(part) {
+      if (part === 'query') { return ''; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/apply';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    mock('setCookie', function(name, value, opts) {});
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Apply'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    runCode(mockData);
+    assertThat(pixelUrl.indexOf('rxMatch=')).isEqualTo(-1);
+
 - name: 'Custom Event - custom type sends event name and value'
   code: |
     var mockData = {
@@ -3554,7 +3618,7 @@ scenarios:
     mock('injectScript', function(url, onSuccess, onFailure, key) {});
     mock('setInWindow', function() {});
     runCode(mockData);
-    assertThat(pixelUrl).contains('templateVersion=30');
+    assertThat(pixelUrl).contains('templateVersion=31');
 
 - name: 'Transport - Uses the keepalive sender when the linker script provides it'
   code: |
