@@ -294,8 +294,13 @@
     postData.searchTerm = val(CONFIG.searchTerm);
   }
 
-  // rxMatch is optional, so it is only sent when filled in
-  if (val(CONFIG.rxMatch)) postData.rxMatch = val(CONFIG.rxMatch);
+  // rxMatch: the value from CONFIG when filled in. Without one, apply events send the session id and
+  // job id joined by a dash, the same value an rx_match push tag gives the ATS. Unlike the GTM template.
+  var rxMatch = val(CONFIG.rxMatch);
+  if (!rxMatch && (CONFIG.type === 'apply_start' || CONFIG.type === 'apply_complete') && sessionId && postData.atsJobId) {
+    rxMatch = sessionId + '-' + postData.atsJobId;
+  }
+  if (rxMatch) postData.rxMatch = rxMatch;
 
   // Event name and value are only meaningful on custom events
   if (CONFIG.type === 'custom') {
