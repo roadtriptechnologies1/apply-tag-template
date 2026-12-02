@@ -107,9 +107,9 @@ ___TEMPLATE_PARAMETERS___
   },
   {
     "type": "TEXT",
-    "name": "rx_match",
-    "displayName": "RX Match",
-    "help": "Optional. Sent as rxMatch when filled in, left out when empty.",
+    "name": "rxMatch",
+    "displayName": "rxMatch",
+    "help": "Optional. Sent when filled in, left out when empty.",
     "simpleValueType": true
   },
   {
@@ -552,9 +552,9 @@ if (data.type === 'search' && data.search_term) {
   postData.searchTerm = data.search_term;
 }
 
-// RX Match is optional, so it is only sent when filled in
-if (data.rx_match) {
-  postData.rxMatch = data.rx_match;
+// rxMatch is optional, so it is only sent when filled in
+if (data.rxMatch) {
+  postData.rxMatch = data.rxMatch;
 }
 
 // Event name and value are only meaningful on custom events
@@ -3457,12 +3457,12 @@ scenarios:
     assertThat(pixelUrl).contains('type=search');
     assertThat(pixelUrl.indexOf('searchTerm=')).isEqualTo(-1);
 
-- name: 'RX Match - filled in value is sent as rxMatch'
+- name: 'rxMatch - filled in value is sent as rxMatch'
   code: |
     var mockData = {
       type: 'apply_complete',
       roadtrip_client_uuid: 'test-uuid',
-      rx_match: 'match 123',
+      rxMatch: 'match 123',
       linked_domains: 'auto'
     };
     mock('getCookieValues', function(name) { return []; });
@@ -3483,12 +3483,12 @@ scenarios:
     runCode(mockData);
     assertThat(pixelUrl).contains('rxMatch=match%20123');
 
-- name: 'RX Match - empty value omits the key entirely'
+- name: 'rxMatch - empty value omits the key entirely'
   code: |
     var mockData = {
       type: 'apply_complete',
       roadtrip_client_uuid: 'test-uuid',
-      rx_match: '',
+      rxMatch: '',
       linked_domains: 'auto'
     };
     mock('getCookieValues', function(name) { return []; });
