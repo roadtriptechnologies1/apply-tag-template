@@ -1,9 +1,9 @@
-  /* RX-PORT-BODY v31: port of the GTM template Roadtrip Explorer (TEMPLATE_VERSION 31).
+  /* RX-PORT-BODY v32: port of the GTM template Roadtrip Explorer (TEMPLATE_VERSION 32).
    * Fixed for every client and every tag: do not edit per client. Everything per client is in CONFIG above.
    * Piwik PRO parses this code with simple patterns before it runs. So in this file: no quote
    * characters inside comments, no double curly braces anywhere, and never the closing script tag
    * except as the very last line. */
-  var PORT_VERSION = 31;
+  var PORT_VERSION = 32;
 
   // Piwik PRO fills a variable that is not a text as the word undefined or null: never send that.
   function val(s) {
@@ -280,7 +280,9 @@
     currentUrl: window.location.href,
     pageTitle: document.title,
     referrer: rawReferrer,
-    cmp: detectCmp()
+    cmp: detectCmp(),
+    // true in browsers driven by automation (Selenium, Puppeteer, Playwright); left out when not exposed.
+    webdriver: typeof navigator.webdriver === 'boolean' ? String(navigator.webdriver) : undefined
   };
 
   for (var cKey in CONSENT_TYPES) {

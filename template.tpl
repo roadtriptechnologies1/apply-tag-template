@@ -255,7 +255,7 @@ const isConsentGranted = require('isConsentGranted');
 const copyFromWindow = require('copyFromWindow');
 const callInWindow = require('callInWindow');
 
-const TEMPLATE_VERSION = 31;
+const TEMPLATE_VERSION = 32;
 
 const currentUrl = getUrl();
 var urlParamsStorageDurationDays = data.url_params_storage_duration_days;
@@ -411,6 +411,13 @@ function detectCmp() {
   return 'none';
 }
 
+function readWebdriver() {
+  var webdriver = copyFromWindow('navigator.webdriver');
+  if (webdriver === true) return 'true';
+  if (webdriver === false) return 'false';
+  return undefined;
+}
+
 var urlParams = parseQuery(getUrl('query'));
 var cookies = {
   session: getCookie(COOKIE.SESSION)[0],
@@ -537,7 +544,10 @@ var postData = {
   currentUrl: currentUrl,
   pageTitle: readTitle(),
   referrer: rawReferrer,
-  cmp: detectCmp()
+  cmp: detectCmp(),
+  // true in browsers driven by automation (Selenium, Puppeteer, Playwright).
+  // Sent as a string; left out when the browser does not expose it.
+  webdriver: readWebdriver()
 };
 
 var consentState = readConsentState();
@@ -1766,6 +1776,45 @@ ___WEB_PERMISSIONS___
                   {
                     "type": 1,
                     "string": "__tcfapi"
+                  },
+                  {
+                    "type": 8,
+                    "boolean": true
+                  },
+                  {
+                    "type": 8,
+                    "boolean": false
+                  },
+                  {
+                    "type": 8,
+                    "boolean": false
+                  }
+                ]
+              },
+              {
+                "type": 3,
+                "mapKey": [
+                  {
+                    "type": 1,
+                    "string": "key"
+                  },
+                  {
+                    "type": 1,
+                    "string": "read"
+                  },
+                  {
+                    "type": 1,
+                    "string": "write"
+                  },
+                  {
+                    "type": 1,
+                    "string": "execute"
+                  }
+                ],
+                "mapValue": [
+                  {
+                    "type": 1,
+                    "string": "navigator.webdriver"
                   },
                   {
                     "type": 8,
@@ -3618,7 +3667,7 @@ scenarios:
     mock('injectScript', function(url, onSuccess, onFailure, key) {});
     mock('setInWindow', function() {});
     runCode(mockData);
-    assertThat(pixelUrl).contains('templateVersion=31');
+    assertThat(pixelUrl).contains('templateVersion=32');
 
 - name: 'Transport - Uses the keepalive sender when the linker script provides it'
   code: |
@@ -3887,6 +3936,90 @@ scenarios:
     mock('copyFromWindow', function(key) { return undefined; });
     runCode(mockData);
     assertThat(pixelUrl).contains('cmp=none');
+
+- name: 'Webdriver - automated browser is sent as webdriver=true'
+  code: |
+    var mockData = {
+      type: 'job_detail_view',
+      roadtrip_client_uuid: 'test-uuid',
+      linked_domains: 'auto'
+    };
+    mock('getUrl', function(part) {
+      if (part === 'query') { return ''; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/jobs';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    mock('setCookie', function(name, value, opts) {});
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Jobs'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    mock('getCookieValues', function(name) { return []; });
+    mock('copyFromWindow', function(key) {
+      if (key === 'navigator.webdriver') { return true; }
+      return undefined;
+    });
+    runCode(mockData);
+    assertThat(pixelUrl).contains('webdriver=true');
+
+- name: 'Webdriver - regular browser is sent as webdriver=false'
+  code: |
+    var mockData = {
+      type: 'job_detail_view',
+      roadtrip_client_uuid: 'test-uuid',
+      linked_domains: 'auto'
+    };
+    mock('getUrl', function(part) {
+      if (part === 'query') { return ''; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/jobs';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    mock('setCookie', function(name, value, opts) {});
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Jobs'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    mock('getCookieValues', function(name) { return []; });
+    mock('copyFromWindow', function(key) {
+      if (key === 'navigator.webdriver') { return false; }
+      return undefined;
+    });
+    runCode(mockData);
+    assertThat(pixelUrl).contains('webdriver=false');
+
+- name: 'Webdriver - omitted when the browser does not expose it'
+  code: |
+    var mockData = {
+      type: 'job_detail_view',
+      roadtrip_client_uuid: 'test-uuid',
+      linked_domains: 'auto'
+    };
+    mock('getUrl', function(part) {
+      if (part === 'query') { return ''; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/jobs';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    mock('setCookie', function(name, value, opts) {});
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Jobs'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    mock('getCookieValues', function(name) { return []; });
+    mock('copyFromWindow', function(key) { return undefined; });
+    runCode(mockData);
+    assertThat(pixelUrl).doesNotContain('webdriver=');
 
 ___NOTES___
 
