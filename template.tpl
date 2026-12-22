@@ -3696,7 +3696,7 @@ scenarios:
     mock('injectScript', function(url, onSuccess, onFailure, key) {});
     mock('setInWindow', function() {});
     runCode(mockData);
-    assertThat(pixelUrl).contains('templateVersion=31');
+    assertThat(pixelUrl).contains('templateVersion=32');
 
 - name: 'Transport - Uses the keepalive sender when the linker script provides it'
   code: |
