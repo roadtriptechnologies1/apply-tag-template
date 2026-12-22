@@ -114,6 +114,20 @@ ___TEMPLATE_PARAMETERS___
   },
   {
     "type": "TEXT",
+    "name": "visitor_country",
+    "displayName": "Visitor Country",
+    "help": "Optional. Select the built-in variable Visitor Country. Turn it on first under Variables > Configure > Utilities.",
+    "simpleValueType": true
+  },
+  {
+    "type": "TEXT",
+    "name": "visitor_region",
+    "displayName": "Visitor Region",
+    "help": "Optional. Select the built-in variable Visitor Region. Turn it on first under Variables > Configure > Utilities.",
+    "simpleValueType": true
+  },
+  {
+    "type": "TEXT",
     "name": "jobmatix_id",
     "displayName": "Jobmatix ID",
     "help": "Leave empty to use the jm_id URL parameter, which is stored with the UTMs.",
@@ -255,7 +269,7 @@ const isConsentGranted = require('isConsentGranted');
 const copyFromWindow = require('copyFromWindow');
 const callInWindow = require('callInWindow');
 
-const TEMPLATE_VERSION = 31;
+const TEMPLATE_VERSION = 32;
 
 const currentUrl = getUrl();
 var urlParamsStorageDurationDays = data.url_params_storage_duration_days;
@@ -555,6 +569,14 @@ if (data.type === 'search' && data.search_term) {
 // rxMatch is optional, so it is only sent when filled in
 if (data.rxMatch) {
   postData.rxMatch = data.rxMatch;
+}
+
+// Visitor country and region are optional, so they are only sent when filled in
+if (data.visitor_country) {
+  postData.visitorCountry = data.visitor_country;
+}
+if (data.visitor_region) {
+  postData.visitorRegion = data.visitor_region;
 }
 
 // Event name and value are only meaningful on custom events
@@ -3508,6 +3530,62 @@ scenarios:
     mock('setInWindow', function() {});
     runCode(mockData);
     assertThat(pixelUrl.indexOf('rxMatch=')).isEqualTo(-1);
+
+- name: 'Visitor location - filled in country and region are sent'
+  code: |
+    var mockData = {
+      type: 'apply_complete',
+      roadtrip_client_uuid: 'test-uuid',
+      visitor_country: 'US',
+      visitor_region: 'US-CA',
+      linked_domains: 'auto'
+    };
+    mock('getCookieValues', function(name) { return []; });
+    mock('getUrl', function(part) {
+      if (part === 'query') { return ''; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/apply';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    mock('setCookie', function(name, value, opts) {});
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Apply'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    runCode(mockData);
+    assertThat(pixelUrl).contains('visitorCountry=US&');
+    assertThat(pixelUrl).contains('visitorRegion=US-CA&');
+
+- name: 'Visitor location - empty country and region are left out'
+  code: |
+    var mockData = {
+      type: 'apply_complete',
+      roadtrip_client_uuid: 'test-uuid',
+      visitor_country: '',
+      visitor_region: '',
+      linked_domains: 'auto'
+    };
+    mock('getCookieValues', function(name) { return []; });
+    mock('getUrl', function(part) {
+      if (part === 'query') { return ''; }
+      if (part === 'host') { return 'example.com'; }
+      return 'https://example.com/apply';
+    });
+    mock('generateRandom', function() { return 1234567; });
+    mock('setCookie', function(name, value, opts) {});
+    var pixelUrl = '';
+    mock('sendPixel', function(url, onSuccess, onFailure) { pixelUrl = url; onSuccess(); });
+    mock('readTitle', function() { return 'Apply'; });
+    mock('getTimestamp', function() { return 1700000000000; });
+    mock('getReferrerUrl', function() { return ''; });
+    mock('injectScript', function(url, onSuccess, onFailure, key) {});
+    mock('setInWindow', function() {});
+    runCode(mockData);
+    assertThat(pixelUrl.indexOf('visitorCountry=')).isEqualTo(-1);
+    assertThat(pixelUrl.indexOf('visitorRegion=')).isEqualTo(-1);
 
 - name: 'Custom Event - custom type sends event name and value'
   code: |
