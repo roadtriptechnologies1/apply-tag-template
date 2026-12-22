@@ -2,9 +2,11 @@ homepage: "https://www.roadtrip.agency"
 documentation: "https://muuh.roadtrip.agency"
 versions:
   # Latest version
+  - sha: ca60d374a7ee91d2b059c5743fde1b7d9f2a48c6
+    changeNotes: add optional Visitor Country and Visitor Region fields
+  # Older versions
   - sha: a51e81543f90c1533cf19ea9a023139b3868802d
     changeNotes: add optional rxMatch field
-  # Older versions
   - sha: 613ad5c4d3a838ca0858183faf561f5658387ae2
     changeNotes: capture the Reddit Ads click ID (_rdt_cid cookie, rdt_cid URL parameter)
   - sha: 4d468430fe969a54520d2139864b724db26c766d
