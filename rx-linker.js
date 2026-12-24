@@ -48,7 +48,7 @@
     for (var i = 0; i < domains.length; i++) {
       var d = domains[i].toLowerCase();
       // Match exact domain or subdomains (e.g., 'company.com' matches 'jobs.company.com')
-      if (lowerHostname === d || lowerHostname.indexOf('.' + d) === lowerHostname.length - ('.' + d).length) {
+      if (lowerHostname === d || lowerHostname.slice(-(d.length + 1)) === '.' + d) {
         return true;
       }
     }
